@@ -29,7 +29,7 @@
         </mat-form-field>
 
         <div class="results-count">
-            <span>Showing {{ filteredOrganizations.length }} of {{ organizations.length }} organizations</span>
+            <span>Showing {{ visibleOrganizations.length }} of {{ filteredOrganizations.length }} organizations</span>
         </div>
     </div>
 
@@ -41,7 +41,7 @@
 
     <!-- Organizations Table -->
     <div *ngIf="!loading" class="table-container">
-        <table mat-table [dataSource]="filteredOrganizations" class="organizations-table">
+        <table mat-table [dataSource]="visibleOrganizations" class="organizations-table">
 
             <!-- Name Column -->
             <ng-container matColumnDef="name">
@@ -170,6 +170,15 @@
         <div *ngIf="filteredOrganizations.length === 0" class="empty-state">
             <mat-icon>business</mat-icon>
             <p>No organizations found matching your filters</p>
+        </div>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="hasMore || showAll">
+            <span class="count-label">Showing {{ visibleOrganizations.length }} of {{ filteredOrganizations.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + filteredOrganizations.length + ' Organizations' }}
+            </button>
         </div>
     </div>
 </div>

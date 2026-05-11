@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,11 +9,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { FormsModule } from '@angular/forms';
-import { AdminDataService } from '../services/admin-data.service';
-import { RegionAssignment, Organization } from '../models/admin.models';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { LocationNamePipe } from '../../shared/pipes/location.pipe';
+import { AdminDataService } from '../services/admin-data.service';
+import { RegionAssignment, Organization } from '../models/admin.models';
+import { GeocodingService } from '../../shared/services/geocoding.service';
+
+interface AssignmentDisplay extends RegionAssignment {
+    disasterNameDisplay: string;
+    regionDisplay: string;
+}
 
 @Component({
   selector: 'app-assignment-monitoring',
@@ -28,20 +33,26 @@ import { LocationNamePipe } from '../../shared/pipes/location.pipe';
     MatFormFieldModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
-    FormsModule,
-    LocationNamePipe
+    FormsModule
   ],
   templateUrl: './assignment-monitoring.html',
   styleUrls: ['./assignment-monitoring.css']
 })
 export class AssignmentMonitoringComponent implements OnInit {
   adminService = inject(AdminDataService);
+  private geo = inject(GeocodingService);
+  private cdr = inject(ChangeDetectorRef);
 
-  assignments: RegionAssignment[] = [];
-  filteredAssignments: RegionAssignment[] = [];
+  assignments: AssignmentDisplay[] = [];
+  filteredAssignments: AssignmentDisplay[] = [];
   organizations: Organization[] = [];
   loading = true;
   error = '';
+  showAll = false;
+  readonly PREVIEW_COUNT = 5;
+
+  get visibleAssignments() { return this.showAll ? this.filteredAssignments : this.filteredAssignments.slice(0, this.PREVIEW_COUNT); }
+  get hasMore() { return this.filteredAssignments.length > this.PREVIEW_COUNT; }
 
   selectedStatus: string = 'all';
   displayedColumns: string[] = ['disaster', 'region', 'ngos', 'coverage', 'population', 'status', 'assignedDate'];
@@ -63,16 +74,39 @@ export class AssignmentMonitoringComponent implements OnInit {
       )
     }).subscribe({
       next: ({ orgs, assignments }) => {
-        console.log('Loaded orgs:', orgs.length, 'assignments:', assignments.length);
         this.organizations = orgs as Organization[];
-        this.assignments = assignments as RegionAssignment[];
-        this.applyFilters();
-        this.loading = false;
+        const raw = assignments as RegionAssignment[];
+
+        if (raw.length === 0) {
+          this.assignments = [];
+          this.applyFilters();
+          this.loading = false;
+          this.cdr.markForCheck();
+          return;
+        }
+
+        // Pre-resolve all location names in one batch
+        const resolvers = raw.map(a => forkJoin({
+          disasterName: this.geo.reverseGeocode(a.disasterName || '').pipe(catchError(() => of(a.disasterName || ''))),
+          region: this.geo.reverseGeocode(a.region || '').pipe(catchError(() => of(a.region || '')))
+        }));
+
+        forkJoin(resolvers).subscribe(results => {
+          this.assignments = raw.map((a, i) => ({
+            ...a,
+            disasterNameDisplay: results[i].disasterName,
+            regionDisplay: results[i].region
+          }));
+          this.applyFilters();
+          this.loading = false;
+          this.cdr.markForCheck();
+        });
       },
       error: (err) => {
         console.error('forkJoin error:', err);
         this.error = 'Failed to load assignments. Please try again.';
         this.loading = false;
+        this.cdr.markForCheck();
       }
     });
   }
@@ -82,6 +116,7 @@ export class AssignmentMonitoringComponent implements OnInit {
       const statusMatch = this.selectedStatus === 'all' || assignment.status === this.selectedStatus;
       return statusMatch;
     });
+    this.showAll = false;
   }
 
   getStatusColor(status: string): string {

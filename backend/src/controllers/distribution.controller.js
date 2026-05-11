@@ -44,6 +44,29 @@ exports.getDistributionLogs = async (req, res) => {
     }
 };
 
+// @desc    Get ALL active distribution shifts (public - for victims to find nearby points)
+// @route   GET /api/distribution/shifts/active-all
+// @access  Public
+exports.getAllActiveShifts = async (req, res) => {
+    try {
+        const now = new Date();
+        const shifts = await DistributionShift.find({
+            status: { $in: ['active', 'scheduled'] },
+            shiftEnd: { $gte: now }
+        })
+        .populate('organization', 'name contact')
+        .select('location coordinates shiftStart shiftEnd status totalDistributions organization notes');
+
+        res.status(200).json({
+            success: true,
+            count: shifts.length,
+            data: shifts
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: 'Error fetching active shifts', error: error.message });
+    }
+};
+
 // @desc    Get active distribution shifts for an NGO (for victims to see pickup points)
 // @route   GET /api/distribution/shifts/public/:orgId
 // @access  Public

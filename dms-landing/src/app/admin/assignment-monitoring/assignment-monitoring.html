@@ -23,7 +23,7 @@
         </mat-form-field>
 
         <div class="results-count">
-            <span>Showing {{ filteredAssignments.length }} of {{ assignments.length }} assignments</span>
+            <span>Showing {{ visibleAssignments.length }} of {{ filteredAssignments.length }} assignments</span>
         </div>
     </div>
 
@@ -44,7 +44,7 @@
 
     <!-- Assignments Table -->
     <div *ngIf="!loading && !error" class="table-container">
-        <table mat-table [dataSource]="filteredAssignments" class="assignments-table">
+        <table mat-table [dataSource]="visibleAssignments" class="assignments-table">
 
             <!-- Disaster Column -->
             <ng-container matColumnDef="disaster">
@@ -52,7 +52,7 @@
                 <td mat-cell *matCellDef="let assignment">
                     <div class="disaster-info">
                         <mat-icon class="disaster-icon">warning</mat-icon>
-                        <span class="disaster-name">{{ assignment.disasterName | locationName | async }}</span>
+                        <span class="disaster-name">{{ assignment.disasterNameDisplay }}</span>
                     </div>
                 </td>
             </ng-container>
@@ -63,7 +63,7 @@
                 <td mat-cell *matCellDef="let assignment">
                     <div class="region-info">
                         <mat-icon class="region-icon">location_on</mat-icon>
-                        <span>{{ assignment.region | locationName | async }}</span>
+                        <span>{{ assignment.regionDisplay }}</span>
                     </div>
                 </td>
             </ng-container>
@@ -129,6 +129,15 @@
         <div *ngIf="filteredAssignments.length === 0" class="empty-state">
             <mat-icon>assignment</mat-icon>
             <p>No assignments found matching your filters</p>
+        </div>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="hasMore || showAll">
+            <span class="count-label">Showing {{ visibleAssignments.length }} of {{ filteredAssignments.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + filteredAssignments.length + ' Assignments' }}
+            </button>
         </div>
     </div>
 </div>

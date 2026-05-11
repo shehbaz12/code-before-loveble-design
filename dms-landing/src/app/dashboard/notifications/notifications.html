@@ -21,7 +21,7 @@
     </div>
 
     <div class="notifications-list">
-        <mat-card *ngFor="let n of notifications"
+        <mat-card *ngFor="let n of visibleNotifications"
                   class="notification-card"
                   [class.unread]="!n.isRead"
                   (click)="markAsRead(n._id)">
@@ -47,5 +47,14 @@
                 <div class="unread-dot" *ngIf="!n.isRead"></div>
             </div>
         </mat-card>
+    </div>
+
+    <!-- Expand Footer -->
+    <div class="expand-footer" *ngIf="!loading && (hasMore || showAll)">
+        <span class="count-label">Showing {{ visibleNotifications.length }} of {{ notifications.length }}</span>
+        <button mat-button color="primary" (click)="showAll = !showAll">
+            <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ showAll ? 'Show Less' : 'See All ' + notifications.length + ' Notifications' }}
+        </button>
     </div>
 </div>

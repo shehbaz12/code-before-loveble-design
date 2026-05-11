@@ -1,5 +1,5 @@
 import { Component, inject, Inject, OnInit, ChangeDetectorRef, ChangeDetectionStrategy } from '@angular/core';
-import { CommonModule, AsyncPipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
@@ -8,16 +8,16 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatChipsModule } from '@angular/material/chips';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { of } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 
 @Component({
     selector: 'app-assign-region-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, AsyncPipe, MatDialogModule, MatButtonModule, MatListModule,
-              MatIconModule, MatProgressSpinnerModule, MatSnackBarModule, MatChipsModule, LocationNamePipe],
+    imports: [CommonModule, MatDialogModule, MatButtonModule, MatListModule,
+              MatIconModule, MatProgressSpinnerModule, MatSnackBarModule, MatChipsModule],
     template: `
         <h2 mat-dialog-title>Assign Disaster Region</h2>
         <mat-dialog-content>
@@ -41,7 +41,7 @@ import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
                     <div matListItemIcon>
                         <mat-icon [style.color]="getColor(d.disasterType)">warning</mat-icon>
                     </div>
-                    <div matListItemTitle>{{ d.disasterType | titlecase }} — {{ d.location | locationName | async }}</div>
+                    <div matListItemTitle>{{ d.disasterType | titlecase }} — {{ d.locationDisplay || d.location }}</div>
                     <div matListItemLine>
                         <mat-chip>{{ d.severity }}</mat-chip>
                         &nbsp;{{ d.peopleAffected | number }} affected
@@ -70,6 +70,7 @@ export class AssignRegionDialogComponent implements OnInit {
     private http = inject(HttpClient);
     private snackBar = inject(MatSnackBar);
     private dialogRef = inject(MatDialogRef<AssignRegionDialogComponent>);
+    private geo = inject(GeocodingService);
     cdr = inject(ChangeDetectorRef);
 
     disasters: any[] = [];
@@ -93,16 +94,17 @@ export class AssignRegionDialogComponent implements OnInit {
                 .subscribe(res => {
                     if (res.success && res.data?.length > 0) {
                         const seen = new Set<string>();
-                        this.disasters = res.data
+                        const list = res.data
                             .filter((a: any) => a.disaster && ['active', 'verified', 'reported'].includes(a.disaster.status))
                             .map((a: any) => a.disaster)
                             .filter((d: any) => d && !seen.has(d._id) && !!seen.add(d._id));
-                    }
-                    if (this.disasters.length === 0) {
-                        this.loadAllDisasters(headers);
+                        if (list.length === 0) {
+                            this.loadAllDisasters(headers);
+                        } else {
+                            this.resolveDisasterLocations(list);
+                        }
                     } else {
-                        this.loading = false;
-                        this.cdr.markForCheck();
+                        this.loadAllDisasters(headers);
                     }
                 });
         } else {
@@ -110,19 +112,32 @@ export class AssignRegionDialogComponent implements OnInit {
         }
     }
 
+    private resolveDisasterLocations(disasters: any[]) {
+        if (disasters.length === 0) {
+            this.disasters = [];
+            this.loading = false;
+            this.cdr.markForCheck();
+            return;
+        }
+        const locObs = disasters.map(d =>
+            this.geo.reverseGeocode(d.location).pipe(catchError(() => of(d.location)))
+        );
+        forkJoin(locObs).subscribe(names => {
+            this.disasters = disasters.map((d, i) => ({ ...d, locationDisplay: names[i] }));
+            this.loading = false;
+            this.cdr.markForCheck();
+        });
+    }
+
     loadAllDisasters(headers: HttpHeaders) {
         this.http.get<any>(`${this.apiUrl}/disasters`, { headers })
             .pipe(timeout(10000), catchError(() => of({ success: false, data: [] })))
             .subscribe(res => {
-                if (res.success) {
-                    this.disasters = (res.data || []).filter((d: any) =>
-                        ['active', 'verified', 'reported'].includes(d.status)
-                    );
-                } else {
-                    this.errorMsg = 'Failed to load disasters. Please try again.';
-                }
-                this.loading = false;
-                this.cdr.markForCheck();
+                const list = res.success
+                    ? (res.data || []).filter((d: any) => ['active', 'verified', 'reported'].includes(d.status))
+                    : [];
+                if (!res.success) this.errorMsg = 'Failed to load disasters. Please try again.';
+                this.resolveDisasterLocations(list);
             });
     }
 

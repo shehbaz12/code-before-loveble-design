@@ -18,6 +18,11 @@ export class ActivityLogComponent implements OnInit {
 
   logs: ActivityLog[] = [];
   loading = true;
+  showAll = false;
+  readonly PREVIEW_COUNT = 5;
+
+  get visibleLogs() { return this.showAll ? this.logs : this.logs.slice(0, this.PREVIEW_COUNT); }
+  get hasMore() { return this.logs.length > this.PREVIEW_COUNT; }
   displayedColumns: string[] = ['timestamp', 'action', 'performedBy', 'details'];
 
   ngOnInit() {

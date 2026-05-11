@@ -20,7 +20,7 @@
 
     <!-- Assignments Grid -->
     <div *ngIf="!isLoading && assignments.length > 0" class="regions-grid">
-        <mat-card *ngFor="let assignment of assignments" class="region-card">
+        <mat-card *ngFor="let assignment of visibleAssignments" class="region-card">
             <mat-card-header>
                 <div class="card-header-content">
                     <div class="header-left">
@@ -141,5 +141,14 @@
                 </button>
             </mat-card-actions>
         </mat-card>
+    </div>
+
+    <!-- Expand Footer -->
+    <div class="expand-footer" *ngIf="!isLoading && (hasMore || showAll)">
+        <span class="count-label">Showing {{ visibleAssignments.length }} of {{ assignments.length }}</span>
+        <button mat-button color="primary" (click)="showAll = !showAll">
+            <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ showAll ? 'Show Less' : 'See All ' + assignments.length + ' Regions' }}
+        </button>
     </div>
 </div>

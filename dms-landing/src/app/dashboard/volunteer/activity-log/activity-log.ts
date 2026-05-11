@@ -24,6 +24,11 @@ export class ActivityLogComponent implements OnInit {
     stats: VolunteerStats = { hoursServed: 0, tasksCompleted: 0, distributionsAssisted: 0, currentStreak: 0 };
     completedTasks: any[] = [];
     loading = true;
+    showAll = false;
+    readonly PREVIEW_COUNT = 4;
+
+    get visibleTasks() { return this.showAll ? this.completedTasks : this.completedTasks.slice(0, this.PREVIEW_COUNT); }
+    get hasMore() { return this.completedTasks.length > this.PREVIEW_COUNT; }
 
     private getHeaders(): HttpHeaders {
         return new HttpHeaders().set('Authorization', `Bearer ${localStorage.getItem('dms_token')}`);

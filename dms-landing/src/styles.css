@@ -151,3 +151,33 @@ body {
 .dashboard-navbar .mat-mdc-icon-button {
   overflow: visible !important;
 }
+
+/* ── Shared Expand Footer ── */
+.expand-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid #f1f5f9;
+  background: #fafafa;
+  border-radius: 0 0 12px 12px;
+}
+
+.expand-footer .count-label {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+
+.expand-footer button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.expand-footer button mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}

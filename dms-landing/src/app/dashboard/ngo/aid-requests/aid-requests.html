@@ -1,119 +1,148 @@
 <div class="requests-page">
+
+    <!-- Page Header -->
     <div class="page-header">
-        <h1>Aid Requests</h1>
-        <p class="subtitle">Manage aid requests assigned to your organization</p>
+        <div>
+            <h1>Aid Requests</h1>
+            <p class="subtitle">Manage aid requests assigned to your organization</p>
+        </div>
+        <button mat-icon-button (click)="loadAidRequests()" [disabled]="loading" matTooltip="Refresh">
+            <mat-icon>refresh</mat-icon>
+        </button>
     </div>
 
+    <!-- Loading -->
     <div *ngIf="loading" class="loading-container">
-        <mat-spinner></mat-spinner>
+        <mat-spinner diameter="36"></mat-spinner>
         <p>Loading aid requests...</p>
     </div>
 
-    <mat-card class="table-card" *ngIf="!loading">
-        <div *ngIf="requests.length === 0" class="no-data">
-            <mat-icon>inbox</mat-icon>
-            <p>No aid requests assigned yet</p>
-            <small>Requests will appear here when victims submit aid requests in your assigned regions</small>
+    <ng-container *ngIf="!loading">
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+            <button *ngFor="let tab of tabs"
+                    class="filter-tab"
+                    [class.active]="activeFilter === tab.key"
+                    (click)="setFilter(tab.key)">
+                <mat-icon>{{ tab.icon }}</mat-icon>
+                <span>{{ tab.label }}</span>
+                <span class="tab-count" *ngIf="countFor(tab.key) > 0">{{ countFor(tab.key) }}</span>
+            </button>
         </div>
 
-        <table mat-table [dataSource]="requests" class="w-full" *ngIf="requests.length > 0">
+        <!-- Empty State -->
+        <div *ngIf="filteredRequests.length === 0" class="empty-state">
+            <mat-icon>inbox</mat-icon>
+            <p>No {{ activeFilter === 'all' ? '' : activeFilter.replace('_', ' ') }} requests</p>
+            <small *ngIf="activeFilter === 'all'">Requests will appear here when victims submit aid requests in your assigned regions</small>
+        </div>
 
-            <!-- Victim -->
-            <ng-container matColumnDef="victim">
-                <th mat-header-cell *matHeaderCellDef> Victim </th>
-                <td mat-cell *matCellDef="let req">
-                    <div class="victim-info">
-                        <span class="name">{{ req.victimName }}</span>
-                        <span class="id">CNIC: {{ req.victimCNIC }}</span>
-                        <span class="phone">{{ req.victimPhone }}</span>
-                    </div>
-                </td>
-            </ng-container>
+        <!-- Requests Table -->
+        <mat-card class="table-card" *ngIf="filteredRequests.length > 0">
+            <table mat-table [dataSource]="visibleRequests" class="w-full">
 
-            <!-- Location -->
-            <ng-container matColumnDef="location">
-                <th mat-header-cell *matHeaderCellDef> Location </th>
-                <td mat-cell *matCellDef="let req">
-                    <div class="location-info">
-                        <span>{{ req.location | locationName | async }}</span>
-                        <button mat-icon-button (click)="viewOnMap(req)" *ngIf="req.coordinates" 
-                                matTooltip="View on map">
-                            <mat-icon>map</mat-icon>
-                        </button>
-                    </div>
-                </td>
-            </ng-container>
+                <!-- Victim -->
+                <ng-container matColumnDef="victim">
+                    <th mat-header-cell *matHeaderCellDef>Victim</th>
+                    <td mat-cell *matCellDef="let req">
+                        <div class="victim-info">
+                            <span class="name">{{ req.victimName }}</span>
+                            <span class="meta">CNIC: {{ req.victimCNIC }}</span>
+                            <span class="meta">{{ req.victimPhone }}</span>
+                        </div>
+                    </td>
+                </ng-container>
 
-            <!-- Packages -->
-            <ng-container matColumnDef="packages">
-                <th mat-header-cell *matHeaderCellDef> Packages Needed </th>
-                <td mat-cell *matCellDef="let req">
-                    <div class="packages-list">
-                        {{ getPackagesList(req) }}
-                    </div>
-                </td>
-            </ng-container>
+                <!-- Location -->
+                <ng-container matColumnDef="location">
+                    <th mat-header-cell *matHeaderCellDef>Location</th>
+                    <td mat-cell *matCellDef="let req">
+                        <div class="location-info">
+                            <span>{{ req.locationDisplay }}</span>
+                            <button mat-icon-button (click)="viewOnMap(req)" *ngIf="req.coordinates"
+                                    matTooltip="View on map" class="map-btn">
+                                <mat-icon>map</mat-icon>
+                            </button>
+                        </div>
+                    </td>
+                </ng-container>
 
-            <!-- People Count -->
-            <ng-container matColumnDef="people">
-                <th mat-header-cell *matHeaderCellDef> People </th>
-                <td mat-cell *matCellDef="let req">
-                    <div class="people-count">
-                        <mat-icon>people</mat-icon>
-                        <span>{{ req.peopleCount }}</span>
-                    </div>
-                </td>
-            </ng-container>
+                <!-- Packages -->
+                <ng-container matColumnDef="packages">
+                    <th mat-header-cell *matHeaderCellDef>Packages Needed</th>
+                    <td mat-cell *matCellDef="let req">
+                        <span class="packages-text">{{ getPackagesList(req) }}</span>
+                    </td>
+                </ng-container>
 
-            <!-- Urgency -->
-            <ng-container matColumnDef="urgency">
-                <th mat-header-cell *matHeaderCellDef> Urgency </th>
-                <td mat-cell *matCellDef="let req">
-                    <span class="urgency-badge" [class]="getUrgencyColor(req.urgency)">
-                        {{ req.urgency | uppercase }}
-                    </span>
-                </td>
-            </ng-container>
+                <!-- People -->
+                <ng-container matColumnDef="people">
+                    <th mat-header-cell *matHeaderCellDef>People</th>
+                    <td mat-cell *matCellDef="let req">
+                        <div class="people-count">
+                            <mat-icon>people</mat-icon>
+                            <span>{{ req.peopleCount }}</span>
+                        </div>
+                    </td>
+                </ng-container>
 
-            <!-- Status -->
-            <ng-container matColumnDef="status">
-                <th mat-header-cell *matHeaderCellDef> Status </th>
-                <td mat-cell *matCellDef="let req">
-                    <mat-chip [color]="getStatusColor(req.status)" selected>
-                        {{ req.status | titlecase }}
-                    </mat-chip>
-                </td>
-            </ng-container>
-
-            <!-- Actions -->
-            <ng-container matColumnDef="actions">
-                <th mat-header-cell *matHeaderCellDef> Actions </th>
-                <td mat-cell *matCellDef="let req">
-                    <div class="action-buttons">
-                        <button mat-raised-button color="primary" 
-                                *ngIf="req.status === 'approved'"
-                                (click)="createDistributionTask(req)"
-                                matTooltip="Create delivery task for volunteer">
-                            <mat-icon>assignment</mat-icon>
-                            Create Task
-                        </button>
-                        <button mat-raised-button color="accent" 
-                                *ngIf="req.status === 'in_progress'"
-                                disabled
-                                matTooltip="Task assigned to volunteer">
-                            <mat-icon>schedule</mat-icon>
-                            In Progress
-                        </button>
-                        <span *ngIf="req.status === 'fulfilled'" class="fulfilled-badge">
-                            <mat-icon>check_circle</mat-icon>
-                            Completed
+                <!-- Urgency -->
+                <ng-container matColumnDef="urgency">
+                    <th mat-header-cell *matHeaderCellDef>Urgency</th>
+                    <td mat-cell *matCellDef="let req">
+                        <span class="urgency-badge" [class]="getUrgencyColor(req.urgency)">
+                            {{ req.urgency | uppercase }}
                         </span>
-                    </div>
-                </td>
-            </ng-container>
+                    </td>
+                </ng-container>
 
-            <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-            <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-        </table>
-    </mat-card>
+                <!-- Status -->
+                <ng-container matColumnDef="status">
+                    <th mat-header-cell *matHeaderCellDef>Status</th>
+                    <td mat-cell *matCellDef="let req">
+                        <mat-chip [color]="getStatusColor(req.status)" selected>
+                            {{ req.status | titlecase }}
+                        </mat-chip>
+                    </td>
+                </ng-container>
+
+                <!-- Actions -->
+                <ng-container matColumnDef="actions">
+                    <th mat-header-cell *matHeaderCellDef>Actions</th>
+                    <td mat-cell *matCellDef="let req">
+                        <div class="action-buttons">
+                            <button mat-raised-button color="primary"
+                                    *ngIf="req.status === 'approved'"
+                                    (click)="createDistributionTask(req)">
+                                <mat-icon>assignment</mat-icon>
+                                Create Task
+                            </button>
+                            <span *ngIf="req.status === 'in_progress'" class="status-label in-progress">
+                                <mat-icon>pending_actions</mat-icon> In Progress
+                            </span>
+                            <span *ngIf="req.status === 'fulfilled'" class="status-label fulfilled">
+                                <mat-icon>check_circle</mat-icon> Completed
+                            </span>
+                        </div>
+                    </td>
+                </ng-container>
+
+                <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+                <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+            </table>
+
+            <!-- See All / Collapse footer -->
+            <div class="table-footer" *ngIf="hasMore || showAll">
+                <span class="count-label">
+                    Showing {{ visibleRequests.length }} of {{ filteredRequests.length }}
+                </span>
+                <button mat-button color="primary" (click)="showAll = !showAll">
+                    <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                    {{ showAll ? 'Show Less' : 'See All ' + filteredRequests.length + ' Requests' }}
+                </button>
+            </div>
+        </mat-card>
+
+    </ng-container>
 </div>

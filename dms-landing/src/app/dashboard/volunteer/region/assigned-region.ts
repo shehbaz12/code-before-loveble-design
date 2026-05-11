@@ -9,14 +9,16 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import * as L from 'leaflet';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 
 @Component({
     selector: 'app-assigned-region',
     standalone: true,
     imports: [CommonModule, MatCardModule, MatButtonModule, MatIconModule,
-              MatDividerModule, MatProgressSpinnerModule, MatChipsModule, MatSnackBarModule, LocationNamePipe],
+              MatDividerModule, MatProgressSpinnerModule, MatChipsModule, MatSnackBarModule],
     templateUrl: './assigned-region.html',
     styleUrls: ['./assigned-region.css']
 })
@@ -25,12 +27,15 @@ export class AssignedRegionComponent implements OnInit, OnDestroy {
     private router = inject(Router);
     private ngZone = inject(NgZone);
     private snackBar = inject(MatSnackBar);
+    private geo = inject(GeocodingService);
     private map: L.Map | undefined;
 
     private apiUrl = 'http://localhost:5000/api';
     loading = true;
     assignedRegion: string | null = null;
+    assignedRegionDisplay: string | null = null;
     disaster: any = null;
+    disasterLocationDisplay: string | null = null;
 
     private getHeaders(): HttpHeaders {
         return new HttpHeaders().set('Authorization', `Bearer ${localStorage.getItem('dms_token')}`);
@@ -39,16 +44,29 @@ export class AssignedRegionComponent implements OnInit, OnDestroy {
     ngOnInit() {
         this.http.get<any>(`${this.apiUrl}/volunteers/my-region`, { headers: this.getHeaders() }).subscribe({
             next: (res) => {
-                this.ngZone.run(() => {
-                    if (res.success) {
-                        this.assignedRegion = res.data.assignedRegion;
-                        this.disaster = res.data.assignedDisaster;
-                    }
-                    this.loading = false;
-                    if (this.disaster?.coordinates?.latitude) {
-                        setTimeout(() => this.initMap(), 200);
-                    }
-                });
+                if (res.success) {
+                    const region = res.data.assignedRegion;
+                    const disaster = res.data.assignedDisaster;
+
+                    // Pre-resolve both location strings
+                    forkJoin({
+                        regionName: region ? this.geo.reverseGeocode(region).pipe(catchError(() => of(region))) : of(''),
+                        disasterLoc: disaster?.location ? this.geo.reverseGeocode(disaster.location).pipe(catchError(() => of(disaster.location))) : of('')
+                    }).subscribe(({ regionName, disasterLoc }) => {
+                        this.ngZone.run(() => {
+                            this.assignedRegion = region;
+                            this.assignedRegionDisplay = regionName;
+                            this.disaster = disaster;
+                            this.disasterLocationDisplay = disasterLoc;
+                            this.loading = false;
+                            if (disaster?.coordinates?.latitude) {
+                                setTimeout(() => this.initMap(), 200);
+                            }
+                        });
+                    });
+                } else {
+                    this.ngZone.run(() => { this.loading = false; });
+                }
             },
             error: () => { this.ngZone.run(() => { this.loading = false; }); }
         });

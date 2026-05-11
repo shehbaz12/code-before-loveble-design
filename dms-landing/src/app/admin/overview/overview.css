@@ -5,6 +5,38 @@
     margin: 0 auto;
 }
 
+/* Welcome Banner */
+.welcome-banner {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-radius: 16px;
+    padding: 2rem 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    gap: 1rem;
+}
+
+.welcome-text h1 {
+    color: #ffffff;
+    font-size: 1.75rem;
+    font-weight: 700;
+    margin: 0 0 0.4rem 0;
+}
+
+.welcome-text p {
+    color: #94a3b8;
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 600px) {
+    .welcome-banner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
 /* Page Header */
 .page-header {
     margin-bottom: 2rem;

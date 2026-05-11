@@ -30,7 +30,7 @@
     <mat-card class="history-list-card" *ngIf="!loading">
         <h3>Task History</h3>
         <mat-list>
-            <mat-list-item *ngFor="let task of completedTasks">
+            <mat-list-item *ngFor="let task of visibleTasks">
                 <mat-icon matListItemIcon class="text-green">check_circle</mat-icon>
                 <div matListItemTitle>{{ task.title }}</div>
                 <div matListItemLine>{{ task.description }}</div>
@@ -41,5 +41,14 @@
                 No completed tasks yet. Keep going!
             </div>
         </mat-list>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="hasMore || showAll">
+            <span class="count-label">Showing {{ visibleTasks.length }} of {{ completedTasks.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + completedTasks.length + ' Tasks' }}
+            </button>
+        </div>
     </mat-card>
 </div>

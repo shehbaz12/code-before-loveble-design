@@ -32,6 +32,11 @@ export class VolunteersComponent implements OnInit {
     volunteers: any[] = [];
     loading = true;
     ngoId: string = '';
+    showAll = false;
+    readonly PREVIEW_COUNT = 5;
+
+    get visibleVolunteers() { return this.showAll ? this.volunteers : this.volunteers.slice(0, this.PREVIEW_COUNT); }
+    get hasMore() { return this.volunteers.length > this.PREVIEW_COUNT; }
 
     ngOnInit() {
         this.loadVolunteers();

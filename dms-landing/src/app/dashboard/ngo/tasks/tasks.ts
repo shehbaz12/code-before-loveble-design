@@ -8,10 +8,12 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NgoService } from '../services/ngo.service';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 import { CreateTaskDialogComponent } from './create-task-dialog';
 import { AssignVolunteerDialogComponent } from './assign-volunteer-dialog';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
 
 interface Task {
     _id: string;
@@ -21,6 +23,7 @@ interface Task {
     status: 'pending' | 'assigned' | 'in_progress' | 'completed' | 'cancelled';
     priority: 'low' | 'medium' | 'high' | 'critical';
     location?: string;
+    locationDisplay?: string;  // pre-resolved
     dueDate?: Date;
     assignedVolunteer?: any;
     relatedAidRequest?: any;
@@ -39,8 +42,7 @@ interface Task {
         MatChipsModule,
         MatDialogModule,
         MatSnackBarModule,
-        MatTooltipModule,
-        LocationNamePipe
+        MatTooltipModule
     ],
     templateUrl: './tasks.html',
     styleUrls: ['./tasks.css']
@@ -50,6 +52,7 @@ export class NgoTasksComponent implements OnInit {
     private dialog = inject(MatDialog);
     private snackBar = inject(MatSnackBar);
     private cdr = inject(ChangeDetectorRef);
+    private geo = inject(GeocodingService);
 
     tasks: Task[] = [];
     loading = false;
@@ -85,10 +88,24 @@ export class NgoTasksComponent implements OnInit {
         this.ngoService.getTasks(this.organizationId).subscribe({
             next: (response: any) => {
                 if (response.success) {
-                    this.tasks = response.data;
+                    const raw: Task[] = response.data;
+                    if (raw.length === 0) { this.tasks = []; this.loading = false; this.cdr.detectChanges(); return; }
+
+                    // Pre-resolve all task locations in one batch
+                    const locObs = raw.map(t =>
+                        t.location
+                            ? this.geo.reverseGeocode(t.location).pipe(catchError(() => of(t.location!)))
+                            : of('')
+                    );
+                    forkJoin(locObs).subscribe(names => {
+                        this.tasks = raw.map((t, i) => ({ ...t, locationDisplay: names[i] || t.location }));
+                        this.loading = false;
+                        this.cdr.detectChanges();
+                    });
+                } else {
+                    this.loading = false;
+                    this.cdr.detectChanges();
                 }
-                this.loading = false;
-                this.cdr.detectChanges();
             },
             error: (error: any) => {
                 console.error('Error loading tasks:', error);

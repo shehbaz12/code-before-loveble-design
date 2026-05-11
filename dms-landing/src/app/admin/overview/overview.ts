@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,7 +23,8 @@ interface StatCard {
     CommonModule,
     MatCardModule,
     MatIconModule,
-    MatButtonModule
+    MatButtonModule,
+    RouterLink
   ],
   templateUrl: './overview.html',
   styleUrls: ['./overview.css']
@@ -35,6 +36,11 @@ export class OverviewComponent implements OnInit {
   stats: SystemStats | null = null;
   statCards: StatCard[] = [];
   loading = true;
+
+  get userName(): string {
+    const user = JSON.parse(localStorage.getItem('dms_user') || '{}');
+    return user.name || 'Administrator';
+  }
 
   ngOnInit() {
     this.loadSystemStats();

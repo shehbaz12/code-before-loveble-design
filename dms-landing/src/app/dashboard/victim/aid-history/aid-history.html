@@ -16,7 +16,7 @@
     </div>
 
     <mat-card *ngIf="!loading && history.length > 0" class="table-card">
-        <table mat-table [dataSource]="history" class="w-full">
+        <table mat-table [dataSource]="visibleHistory" class="w-full">
 
             <!-- Date -->
             <ng-container matColumnDef="date">
@@ -73,5 +73,14 @@
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="history-row"></tr>
         </table>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="hasMore || showAll">
+            <span class="count-label">Showing {{ visibleHistory.length }} of {{ history.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + history.length + ' Records' }}
+            </button>
+        </div>
     </mat-card>
 </div>

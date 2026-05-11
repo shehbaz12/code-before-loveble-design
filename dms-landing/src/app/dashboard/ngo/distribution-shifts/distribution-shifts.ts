@@ -9,22 +9,21 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NgoService } from '../services/ngo.service';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 import { CreateShiftDialogComponent } from './create-shift-dialog';
 import { AssignVolunteerShiftDialogComponent } from './assign-volunteer-shift-dialog';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
 
 interface DistributionShift {
     _id: string;
     location: string;
+    locationDisplay: string;
     shiftStart: Date;
     shiftEnd: Date;
     status: 'scheduled' | 'active' | 'completed' | 'cancelled';
-    assignedVolunteer?: {
-        _id: string;
-        fullName: string;
-        phone: string;
-    };
+    assignedVolunteer?: { _id: string; fullName: string; phone: string; };
     totalDistributions: number;
     notes?: string;
     createdAt: Date;
@@ -34,17 +33,8 @@ interface DistributionShift {
     selector: 'app-distribution-shifts',
     standalone: true,
     imports: [
-        CommonModule,
-        MatCardModule,
-        MatButtonModule,
-        MatIconModule,
-        MatTabsModule,
-        MatChipsModule,
-        MatDialogModule,
-        MatSnackBarModule,
-        MatTooltipModule,
-        MatProgressSpinnerModule,
-        LocationNamePipe
+        CommonModule, MatCardModule, MatButtonModule, MatIconModule, MatTabsModule,
+        MatChipsModule, MatDialogModule, MatSnackBarModule, MatTooltipModule, MatProgressSpinnerModule
     ],
     templateUrl: './distribution-shifts.html',
     styleUrls: ['./distribution-shifts.css']
@@ -54,6 +44,7 @@ export class DistributionShiftsComponent implements OnInit {
     private dialog = inject(MatDialog);
     private snackBar = inject(MatSnackBar);
     private ngZone = inject(NgZone);
+    private geo = inject(GeocodingService);
 
     shifts: DistributionShift[] = [];
     loading = false;
@@ -85,13 +76,23 @@ export class DistributionShiftsComponent implements OnInit {
         
         this.ngoService.getDistributionShifts(this.organizationId).subscribe({
             next: (response: any) => {
-                this.ngZone.run(() => {
-                    console.log('Shifts loaded:', response);
-                    if (response.success) {
-                        this.shifts = response.data;
-                    }
-                    this.loading = false;
-                });
+                if (response.success && response.data?.length) {
+                    const raw: DistributionShift[] = response.data;
+                    const locObs = raw.map((s: DistributionShift) =>
+                        this.geo.reverseGeocode(s.location).pipe(catchError(() => of(s.location)))
+                    );
+                    forkJoin(locObs).subscribe((names: string[]) => {
+                        this.ngZone.run(() => {
+                            this.shifts = raw.map((s, i) => ({ ...s, locationDisplay: names[i] }));
+                            this.loading = false;
+                        });
+                    });
+                } else {
+                    this.ngZone.run(() => {
+                        this.shifts = [];
+                        this.loading = false;
+                    });
+                }
             },
             error: (error: any) => {
                 this.ngZone.run(() => {

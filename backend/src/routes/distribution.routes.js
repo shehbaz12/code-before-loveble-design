@@ -11,6 +11,7 @@ const {
     updateShiftStatus,
     deleteShift,
     getPublicShifts,
+    getAllActiveShifts,
     getDistributionLogs,
     getNGODisasters
 } = require('../controllers/distribution.controller');
@@ -18,6 +19,9 @@ const { protect } = require('../middleware/auth.middleware');
 
 // Public route - victims can see active shifts for their assigned NGO
 router.get('/shifts/public/:orgId', getPublicShifts);
+
+// Public route - all active shifts (for victims to find nearby points)
+router.get('/shifts/active-all', getAllActiveShifts);
 
 // All other routes are protected
 router.use(protect);

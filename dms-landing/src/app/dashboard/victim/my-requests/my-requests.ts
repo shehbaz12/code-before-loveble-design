@@ -18,34 +18,21 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { VictimService, VictimRequest } from '../services/victim.service';
 import { HelpRequestDialogComponent } from '../../../shared/components/help-request-dialog/help-request-dialog';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 import { MapPreviewDialogComponent } from '../../../shared/components/map-preview-dialog/map-preview-dialog';
 
 @Component({
     selector: 'app-my-requests',
     standalone: true,
     imports: [
-        CommonModule,
-        ReactiveFormsModule,
-        FormsModule,
-        MatTabsModule,
-        MatCardModule,
-        MatInputModule,
-        MatSelectModule,
-        MatButtonModule,
-        MatIconModule,
-        MatStepperModule,
-        MatProgressBarModule,
-        MatSnackBarModule,
-        MatDividerModule,
-        MatRadioModule,
-        MatDialogModule,
-        MatChipsModule,
-        MatProgressSpinnerModule,
-        MatTooltipModule,
-        LocationNamePipe
+        CommonModule, ReactiveFormsModule, FormsModule, MatTabsModule, MatCardModule,
+        MatInputModule, MatSelectModule, MatButtonModule, MatIconModule, MatStepperModule,
+        MatProgressBarModule, MatSnackBarModule, MatDividerModule, MatRadioModule,
+        MatDialogModule, MatChipsModule, MatProgressSpinnerModule, MatTooltipModule
     ],
     templateUrl: './my-requests.html',
     styleUrls: ['./my-requests.css']
@@ -58,6 +45,7 @@ export class MyRequestsComponent implements OnInit {
     private http = inject(HttpClient);
     private ngZone = inject(NgZone);
     private router = inject(Router);
+    private geo = inject(GeocodingService);
 
     requests: VictimRequest[] = [];
     loading = true;
@@ -67,8 +55,25 @@ export class MyRequestsComponent implements OnInit {
     ngOnInit() {
         this.victimService.requests$.subscribe(reqs => {
             this.ngZone.run(() => {
-                this.requests = reqs;
-                this.loading = false;
+                if (reqs.length === 0) { this.requests = []; this.loading = false; return; }
+
+                // Pre-resolve all nearestShift locations
+                const locObs = reqs.map((r: any) =>
+                    r.nearestShift?.location
+                        ? this.geo.reverseGeocode(r.nearestShift.location).pipe(catchError(() => of(r.nearestShift.location)))
+                        : of('')
+                );
+                forkJoin(locObs).subscribe(names => {
+                    this.ngZone.run(() => {
+                        this.requests = reqs.map((r: any, i: number) => ({
+                            ...r,
+                            nearestShift: r.nearestShift
+                                ? { ...r.nearestShift, locationDisplay: names[i] }
+                                : r.nearestShift
+                        }));
+                        this.loading = false;
+                    });
+                });
             });
         });
         this.victimService.loadMyRequests();

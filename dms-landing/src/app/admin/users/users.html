@@ -30,7 +30,7 @@
         </mat-form-field>
 
         <div class="results-count">
-            <span>Showing {{ filteredUsers.length }} of {{ users.length }} users</span>
+            <span>Showing {{ visibleUsers.length }} of {{ filteredUsers.length }} users</span>
         </div>
     </div>
 
@@ -42,7 +42,7 @@
 
     <!-- Users Table -->
     <div *ngIf="!loading" class="table-container">
-        <table mat-table [dataSource]="filteredUsers" class="users-table">
+        <table mat-table [dataSource]="visibleUsers" class="users-table">
 
             <!-- Name Column -->
             <ng-container matColumnDef="name">
@@ -135,6 +135,15 @@
         <div *ngIf="filteredUsers.length === 0" class="empty-state">
             <mat-icon>people_outline</mat-icon>
             <p>No users found matching your filters</p>
+        </div>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="hasMore || showAll">
+            <span class="count-label">Showing {{ visibleUsers.length }} of {{ filteredUsers.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + filteredUsers.length + ' Users' }}
+            </button>
         </div>
     </div>
 </div>

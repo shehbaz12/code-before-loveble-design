@@ -7,6 +7,33 @@
     gap: 24px;
 }
 
+/* Welcome Banner */
+.welcome-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    padding: 28px 32px;
+    border-radius: 16px;
+    color: white;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.welcome-text h1 {
+    margin: 0 0 6px 0;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+.welcome-text p {
+    margin: 0;
+    font-size: 0.95rem;
+    color: #94a3b8;
+}
+
 .page-header {
     display: flex;
     justify-content: space-between;

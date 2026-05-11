@@ -313,22 +313,35 @@ exports.getMyRequests = async (req, res) => {
                     .populate('assignedNGO', 'name contact').sort('-createdAt');
             }
 
-            // For each request, find the nearest active distribution shift to the victim
+            // Batch-load all active shifts for all assigned NGOs in ONE query (fixes N+1)
             const DistributionShift = require('../models/DistributionShift');
             const now = new Date();
 
-            const requestsWithShifts = await Promise.all(requests.map(async (r) => {
-                const reqObj = r.toObject();
+            const ngoIds = [...new Set(
+                requests.filter(r => r.assignedNGO).map(r => r.assignedNGO._id.toString())
+            )];
 
-                if (!r.assignedNGO) return reqObj;
-
-                // Get all active shifts for this NGO
-                const shifts = await DistributionShift.find({
-                    organization: r.assignedNGO._id,
+            const allShifts = ngoIds.length > 0
+                ? await DistributionShift.find({
+                    organization: { $in: ngoIds },
                     status: 'active',
                     shiftEnd: { $gte: now }
-                }).select('location coordinates shiftStart shiftEnd totalDistributions notes');
+                }).select('organization location coordinates shiftStart shiftEnd totalDistributions notes')
+                : [];
 
+            // Group shifts by NGO id for O(1) lookup
+            const shiftsByNgo = {};
+            allShifts.forEach(s => {
+                const key = s.organization.toString();
+                if (!shiftsByNgo[key]) shiftsByNgo[key] = [];
+                shiftsByNgo[key].push(s);
+            });
+
+            const requestsWithShifts = requests.map(r => {
+                const reqObj = r.toObject();
+                if (!r.assignedNGO) return reqObj;
+
+                const shifts = shiftsByNgo[r.assignedNGO._id.toString()] || [];
                 if (shifts.length === 0) return reqObj;
 
                 // Find nearest shift to victim's location
@@ -341,17 +354,14 @@ exports.getMyRequests = async (req, res) => {
                                 Math.pow(r.coordinates.latitude - shift.coordinates.latitude, 2) +
                                 Math.pow(r.coordinates.longitude - shift.coordinates.longitude, 2)
                             );
-                            if (dist < minDist) {
-                                minDist = dist;
-                                nearestShift = shift;
-                            }
+                            if (dist < minDist) { minDist = dist; nearestShift = shift; }
                         }
                     }
                 }
 
                 reqObj.nearestShift = nearestShift;
                 return reqObj;
-            }));
+            });
 
             return res.status(200).json({
                 success: true,

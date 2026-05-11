@@ -1,4 +1,15 @@
 <div class="ngo-overview">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="welcome-text">
+            <h1>Welcome, {{ userName }}</h1>
+            <p>Manage your relief operations, volunteers, and aid requests from here.</p>
+        </div>
+        <button mat-flat-button routerLink="/dashboard/ngo/aid-requests" style="background:white;color:#0f172a;font-weight:600;">
+            <mat-icon>medical_services</mat-icon> View Aid Requests
+        </button>
+    </div>
+
     <h1 class="page-title">Dashboard Overview</h1>
 
     <!-- Quick Actions -->

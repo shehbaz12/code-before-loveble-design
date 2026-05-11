@@ -4,7 +4,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { VolunteerService } from '../services/volunteer.service';
 import { map } from 'rxjs';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -12,7 +12,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 @Component({
     selector: 'app-volunteer-home',
     standalone: true,
-    imports: [CommonModule, MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule],
+    imports: [CommonModule, MatCardModule, MatButtonModule, MatIconModule, MatProgressBarModule, RouterLink],
     templateUrl: './volunteer-home.html',
     styleUrls: ['./volunteer-home.css']
 })
@@ -21,6 +21,11 @@ export class VolunteerHomeComponent implements OnInit {
     private router = inject(Router);
     private http = inject(HttpClient);
     private apiUrl = 'http://localhost:5000/api';
+
+    get userName(): string {
+        const user = JSON.parse(localStorage.getItem('dms_user') || '{}');
+        return user.name || 'Volunteer';
+    }
 
     tasks$ = this.volunteerService.tasks$;
     stats$ = this.volunteerService.stats$;

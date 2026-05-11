@@ -54,6 +54,11 @@ export class AssignedRegionsComponent implements OnInit {
     assignments: Assignment[] = [];
     ngoId: string | null = null;
     isLoading = true;
+    showAll = false;
+    readonly PREVIEW_COUNT = 3;
+
+    get visibleAssignments() { return this.showAll ? this.assignments : this.assignments.slice(0, this.PREVIEW_COUNT); }
+    get hasMore() { return this.assignments.length > this.PREVIEW_COUNT; }
 
     ngOnInit() {
         this.loadAssignedRegions();

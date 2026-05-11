@@ -34,6 +34,11 @@ export class UsersComponent implements OnInit {
   users: User[] = [];
   filteredUsers: User[] = [];
   loading = true;
+  showAll = false;
+  readonly PREVIEW_COUNT = 5;
+
+  get visibleUsers() { return this.showAll ? this.filteredUsers : this.filteredUsers.slice(0, this.PREVIEW_COUNT); }
+  get hasMore() { return this.filteredUsers.length > this.PREVIEW_COUNT; }
 
   // Filters
   selectedRole: string = 'all';
@@ -60,6 +65,7 @@ export class UsersComponent implements OnInit {
       const statusMatch = this.selectedStatus === 'all' || user.status === this.selectedStatus;
       return roleMatch && statusMatch;
     });
+    this.showAll = false; // reset on filter change
   }
 
   getRoleColor(role: string): string {

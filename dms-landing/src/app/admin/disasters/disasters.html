@@ -43,7 +43,7 @@
         </mat-form-field>
 
         <div class="results-count">
-            <span>Showing {{ filteredDisasters.length }} of {{ disasters.length }} disasters</span>
+            <span>Showing {{ visibleDisasters.length }} of {{ filteredDisasters.length }} disasters</span>
         </div>
     </div>
 
@@ -55,12 +55,12 @@
 
     <!-- Disasters Grid -->
     <div *ngIf="!loading" class="disasters-grid">
-        <mat-card *ngFor="let disaster of filteredDisasters" class="disaster-card">
+        <mat-card *ngFor="let disaster of visibleDisasters" class="disaster-card">
             <!-- Card Header -->
             <div class="card-header" [style.background-color]="getDisasterColor(disaster.type)">
                 <mat-icon class="disaster-icon">{{ getDisasterIcon(disaster.type) }}</mat-icon>
                 <div class="header-info">
-                    <h3 class="disaster-name">{{ disaster.name | locationName | async }}</h3>
+                    <h3 class="disaster-name">{{ disaster.nameDisplay }}</h3>
                     <span class="disaster-type">{{ disaster.type | uppercase }}</span>
                 </div>
             </div>
@@ -107,8 +107,8 @@
                 <div class="regions-section">
                     <span class="regions-label">Regions:</span>
                     <div class="regions-chips">
-                        <mat-chip *ngFor="let region of disaster.affectedRegions" class="region-chip">
-                            {{ region | locationName | async }}
+                        <mat-chip *ngFor="let region of disaster.regionDisplays" class="region-chip">
+                            {{ region }}
                         </mat-chip>
                     </div>
                 </div>
@@ -120,6 +120,15 @@
                 </div>
             </mat-card-content>
         </mat-card>
+    </div>
+
+    <!-- Expand Footer -->
+    <div class="expand-footer" *ngIf="!loading && (hasMore || showAll)">
+        <span class="count-label">Showing {{ visibleDisasters.length }} of {{ filteredDisasters.length }}</span>
+        <button mat-button color="primary" (click)="showAll = !showAll">
+            <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ showAll ? 'Show Less' : 'See All ' + filteredDisasters.length + ' Disasters' }}
+        </button>
     </div>
 
     <!-- Empty State -->

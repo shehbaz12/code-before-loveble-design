@@ -73,6 +73,7 @@ export const routes: Routes = [
                     { path: 'overview', loadComponent: () => import('./dashboard/victim/overview/overview').then(m => m.VictimOverviewComponent) },
                     { path: 'requests', loadComponent: () => import('./dashboard/victim/my-requests/my-requests').then(m => m.MyRequestsComponent) },
                     { path: 'history', loadComponent: () => import('./dashboard/victim/aid-history/aid-history').then(m => m.AidHistoryComponent) },
+                    { path: 'points', loadComponent: () => import('./dashboard/victim/distribution-points/distribution-points').then(m => m.DistributionPointsComponent) },
                 ]
             },
 

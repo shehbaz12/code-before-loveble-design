@@ -1,4 +1,15 @@
 <div class="overview-container">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="welcome-text">
+            <h1>Welcome, {{ userName }}</h1>
+            <p>Monitor system health, manage organizations, and oversee disaster response operations.</p>
+        </div>
+        <button mat-flat-button routerLink="/dashboard/admin/region-assignments" style="background:white;color:#0f172a;font-weight:600;">
+            <mat-icon>assignment</mat-icon> Assign Region
+        </button>
+    </div>
+
     <!-- Page Header -->
     <div class="page-header">
         <h1 class="page-title">Admin Dashboard</h1>

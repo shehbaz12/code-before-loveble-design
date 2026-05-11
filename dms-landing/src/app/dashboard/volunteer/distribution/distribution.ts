@@ -11,18 +11,17 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatDividerModule } from '@angular/material/divider';
 import { VolunteerService } from '../services/volunteer.service';
-import { LocationNamePipe } from '../../../shared/pipes/location.pipe';
+import { forkJoin } from 'rxjs';
+import { GeocodingService } from '../../../shared/services/geocoding.service';
 
 interface ActiveShift {
     _id: string;
     location: string;
+    locationDisplay: string;
     shiftStart: Date;
     shiftEnd: Date;
     totalDistributions: number;
-    organization: {
-        name: string;
-        contact: any;
-    };
+    organization: { name: string; contact: any; };
 }
 
 interface VictimDetails {
@@ -32,38 +31,22 @@ interface VictimDetails {
         victimCNIC: string;
         victimPhone: string;
         location: string;
-        packagesNeeded: Array<{
-            category: string;
-            packageName: string;
-            quantity: number;
-        }>;
+        locationDisplay: string;
+        packagesNeeded: Array<{ category: string; packageName: string; quantity: number; }>;
         urgency: string;
         peopleCount: number;
         status: string;
     };
-    shift: {
-        _id: string;
-        location: string;
-        shiftEnd: Date;
-    };
+    shift: { _id: string; location: string; shiftEnd: Date; };
 }
 
 @Component({
     selector: 'app-volunteer-distribution',
     standalone: true,
     imports: [
-        CommonModule,
-        FormsModule,
-        MatCardModule,
-        MatButtonModule,
-        MatIconModule,
-        MatInputModule,
-        MatFormFieldModule,
-        MatChipsModule,
-        MatProgressSpinnerModule,
-        MatSnackBarModule,
-        MatDividerModule,
-        LocationNamePipe
+        CommonModule, FormsModule, MatCardModule, MatButtonModule, MatIconModule,
+        MatInputModule, MatFormFieldModule, MatChipsModule,
+        MatProgressSpinnerModule, MatSnackBarModule, MatDividerModule
     ],
     templateUrl: './distribution.html',
     styleUrls: ['./distribution.css']
@@ -72,6 +55,7 @@ export class VolunteerDistributionComponent implements OnInit {
     private volunteerService = inject(VolunteerService);
     private snackBar = inject(MatSnackBar);
     private ngZone = inject(NgZone);
+    private geo = inject(GeocodingService);
 
     activeShift: ActiveShift | null = null;
     hasActiveShift = false;
@@ -97,16 +81,19 @@ export class VolunteerDistributionComponent implements OnInit {
                 this.ngZone.run(() => {
                     console.log('Active shift response:', response);
                     if (response.success && response.data) {
-                        this.activeShift = response.data;
-                        this.hasActiveShift = response.hasActiveShift || false;
-                        console.log('Active shift found:', this.activeShift);
-                        console.log('Has active shift:', this.hasActiveShift);
+                        const shift = response.data;
+                        this.geo.reverseGeocode(shift.location).subscribe(name => {
+                            this.ngZone.run(() => {
+                                this.activeShift = { ...shift, locationDisplay: name };
+                                this.hasActiveShift = response.hasActiveShift || false;
+                                this.loadingShift = false;
+                            });
+                        });
                     } else {
                         this.hasActiveShift = false;
                         this.activeShift = null;
-                        console.log('No active shift found');
+                        this.loadingShift = false;
                     }
-                    this.loadingShift = false;
                 });
             },
             error: (error) => {
@@ -169,10 +156,25 @@ export class VolunteerDistributionComponent implements OnInit {
             next: (response) => {
                 this.ngZone.run(() => {
                     if (response.success && response.data) {
-                        this.victimDetails = response.data;
-                        this.snackBar.open('Victim verified successfully', 'Close', { duration: 2000 });
+                        const raw = response.data;
+                        // Pre-resolve both locations
+                        const shiftLoc = raw.shift?.location || '';
+                        const reqLoc = raw.aidRequest?.location || '';
+                        forkJoin({
+                            shiftName: this.geo.reverseGeocode(shiftLoc),
+                            reqName: this.geo.reverseGeocode(reqLoc)
+                        }).subscribe(({ shiftName, reqName }) => {
+                            this.ngZone.run(() => {
+                                this.victimDetails = {
+                                    ...raw,
+                                    shift: { ...raw.shift, locationDisplay: shiftName },
+                                    aidRequest: { ...raw.aidRequest, locationDisplay: reqName }
+                                };
+                                this.snackBar.open('Victim verified successfully', 'Close', { duration: 2000 });
+                                this.verifying = false;
+                            });
+                        });
                     }
-                    this.verifying = false;
                 });
             },
             error: (error) => {

@@ -22,6 +22,11 @@ export class NotificationsComponent implements OnInit {
 
     notifications: Notification[] = [];
     loading = true;
+    showAll = false;
+    readonly PREVIEW_COUNT = 5;
+
+    get visibleNotifications() { return this.showAll ? this.notifications : this.notifications.slice(0, this.PREVIEW_COUNT); }
+    get hasMore() { return this.notifications.length > this.PREVIEW_COUNT; }
 
     ngOnInit() {
         this.notificationService.load();

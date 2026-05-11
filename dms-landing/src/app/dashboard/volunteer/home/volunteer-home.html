@@ -1,4 +1,15 @@
 <div class="home-container">
+    <!-- Welcome Banner -->
+    <div class="welcome-banner">
+        <div class="welcome-text">
+            <h1>Welcome, {{ userName }}</h1>
+            <p>Ready to make a difference? Check your tasks and assignments below.</p>
+        </div>
+        <button mat-flat-button routerLink="/dashboard/volunteer/tasks" style="background:white;color:#0f172a;font-weight:600;">
+            <mat-icon>assignment_turned_in</mat-icon> My Tasks
+        </button>
+    </div>
+
     <!-- Header / Welcome -->
     <div class="page-header">
         <div>

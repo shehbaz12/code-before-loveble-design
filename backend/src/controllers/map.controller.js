@@ -1,45 +1,21 @@
 const Disaster = require('../models/Disaster');
 const DistributionShift = require('../models/DistributionShift');
-const AidRequest = require('../models/AidRequest');
-const https = require('https');
 
-// Reverse geocode a coordinate string like "32.681445, 71.791590" to a place name
+// Use the shared cached reverse-geocode from map.routes
+// (lazy-require to avoid circular dependency at module load time)
 function reverseGeocode(locationStr) {
-    return new Promise((resolve) => {
-        if (!locationStr) return resolve(locationStr || '');
+    if (!locationStr) return Promise.resolve('');
 
-        // Check if it looks like coordinates
-        const match = locationStr.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
-        if (!match) return resolve(locationStr); // Not coordinates, return as-is
+    const match = locationStr.match(/(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)/);
+    if (!match) return Promise.resolve(locationStr);
 
-        const lat = parseFloat(match[1]);
-        const lng = parseFloat(match[2]);
+    const a = parseFloat(match[1]), b = parseFloat(match[2]);
+    const lat = Math.abs(a) <= 90 ? a : b;
+    const lng = Math.abs(a) <= 90 ? b : a;
 
-        // Validate lat/lng ranges
-        const validLat = Math.abs(lat) <= 90 ? lat : lng;
-        const validLng = Math.abs(lat) <= 90 ? lng : lat;
-
-        const url = `https://nominatim.openstreetmap.org/reverse?lat=${validLat}&lon=${validLng}&format=json&accept-language=en`;
-        const options = {
-            headers: { 'User-Agent': 'GovDMS-DisasterManagement/1.0' }
-        };
-
-        https.get(url, options, (res) => {
-            let data = '';
-            res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-                try {
-                    const json = JSON.parse(data);
-                    const a = json.address || {};
-                    const name = a.city || a.town || a.village || a.county || a.state_district || a.state
-                        || json.display_name?.split(',')[0] || locationStr;
-                    resolve(name);
-                } catch {
-                    resolve(locationStr);
-                }
-            });
-        }).on('error', () => resolve(locationStr));
-    });
+    // Use the shared nominatimReverse (with cache) from map.routes
+    const { nominatimReverse } = require('../routes/map.routes');
+    return nominatimReverse(lat, lng);
 }
 
 // @desc    Get all map data (disasters + distribution points)
@@ -59,11 +35,14 @@ exports.getMapData = async (req, res) => {
         .populate('organization', 'name contact')
         .select('location coordinates shiftStart shiftEnd totalDistributions organization notes status');
 
-        // Geocode all disaster addresses in parallel
         const disasterList = disasters.filter(d => d.coordinates?.latitude && d.coordinates?.longitude);
-        const disasterAddresses = await Promise.all(
-            disasterList.map(d => reverseGeocode(d.location))
-        );
+        const shiftList    = shifts.filter(s => s.coordinates?.latitude && s.coordinates?.longitude);
+
+        // Geocode all in parallel — cached entries resolve instantly
+        const [disasterAddresses, shiftAddresses] = await Promise.all([
+            Promise.all(disasterList.map(d => reverseGeocode(d.location))),
+            Promise.all(shiftList.map(s => reverseGeocode(s.location)))
+        ]);
 
         const disasterMarkers = disasterList.map((d, i) => ({
             id: d._id,
@@ -78,12 +57,6 @@ exports.getMapData = async (req, res) => {
             address: disasterAddresses[i],
             timestamp: d.createdAt
         }));
-
-        // Geocode distribution shift addresses in parallel
-        const shiftList = shifts.filter(s => s.coordinates?.latitude && s.coordinates?.longitude);
-        const shiftAddresses = await Promise.all(
-            shiftList.map(s => reverseGeocode(s.location))
-        );
 
         const distributionMarkers = shiftList.map((s, i) => ({
             id: s._id,

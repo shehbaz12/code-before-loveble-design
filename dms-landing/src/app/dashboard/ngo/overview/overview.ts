@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +10,6 @@ import { NgoService } from '../services/ngo.service';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-
 @Component({
     selector: 'app-ngo-overview',
     standalone: true,
@@ -30,6 +29,13 @@ export class NgoOverviewComponent implements OnInit {
     ngoService = inject(NgoService);
     router = inject(Router);
     http = inject(HttpClient);
+    private cdr = inject(ChangeDetectorRef);
+
+    // User name for welcome banner
+    get userName(): string {
+        const user = JSON.parse(localStorage.getItem('dms_user') || '{}');
+        return user.name || 'NGO Coordinator';
+    }
 
     // Stats
     assignedRegionsCount = 0;
@@ -49,7 +55,7 @@ export class NgoOverviewComponent implements OnInit {
     quickActions = [
         { icon: 'assignment_ind', label: 'Assign Volunteer', desc: 'Assign a volunteer to a disaster region', route: '/dashboard/ngo/volunteers', color: '#3b82f6', bg: '#eff6ff' },
         { icon: 'add_task', label: 'Create Task', desc: 'Create a new operational task', route: '/dashboard/ngo/tasks', color: '#8b5cf6', bg: '#f5f3ff' },
-        { icon: 'schedule', label: 'New Shift', desc: 'Schedule a distribution shift', route: '/dashboard/ngo/shifts', color: '#10b981', bg: '#f0fdf4' },
+        { icon: 'schedule', label: 'New Shift', desc: 'Schedule a distribution shift', route: '/dashboard/ngo/distribution-shifts', color: '#10b981', bg: '#f0fdf4' },
         { icon: 'inventory_2', label: 'Manage Inventory', desc: 'Update resource stock levels', route: '/dashboard/ngo/inventory', color: '#f59e0b', bg: '#fffbeb' },
         { icon: 'medical_services', label: 'Aid Requests', desc: 'Review pending aid requests', route: '/dashboard/ngo/aid-requests', color: '#ef4444', bg: '#fef2f2' },
         { icon: 'map', label: 'View Map', desc: 'See live disaster map', route: '/dashboard/map', color: '#06b6d4', bg: '#ecfeff' },
@@ -63,9 +69,10 @@ export class NgoOverviewComponent implements OnInit {
                     this.loadDashboardData(res.data);
                 } else {
                     this.loading = false;
+                    this.cdr.markForCheck();
                 }
             },
-            error: () => { this.loading = false; }
+            error: () => { this.loading = false; this.cdr.markForCheck(); }
         });
     }
 
@@ -109,8 +116,9 @@ export class NgoOverviewComponent implements OnInit {
                 }));
 
                 this.loading = false;
+                this.cdr.markForCheck();
             },
-            error: () => { this.loading = false; }
+            error: () => { this.loading = false; this.cdr.markForCheck(); }
         });
     }
 

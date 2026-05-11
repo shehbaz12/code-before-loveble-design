@@ -19,6 +19,11 @@ export class AidHistoryComponent implements OnInit {
 
     history: AidHistory[] = [];
     loading = true;
+    showAll = false;
+    readonly PREVIEW_COUNT = 5;
+
+    get visibleHistory() { return this.showAll ? this.history : this.history.slice(0, this.PREVIEW_COUNT); }
+    get hasMore() { return this.history.length > this.PREVIEW_COUNT; }
     displayedColumns = ['date', 'type', 'ngo', 'point', 'quantity'];
 
     ngOnInit() {

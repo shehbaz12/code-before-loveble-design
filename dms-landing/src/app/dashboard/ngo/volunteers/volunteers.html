@@ -16,7 +16,7 @@
             <p style="color: #999; font-size: 14px;">Volunteers will appear here once they join your organization</p>
         </div>
 
-        <table mat-table [dataSource]="volunteers" class="w-full" *ngIf="!loading && volunteers.length > 0">
+        <table mat-table [dataSource]="visibleVolunteers" class="w-full" *ngIf="!loading && volunteers.length > 0">
 
             <!-- Name -->
             <ng-container matColumnDef="name">
@@ -121,5 +121,14 @@
             <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
             <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
         </table>
+
+        <!-- Expand Footer -->
+        <div class="expand-footer" *ngIf="!loading && (hasMore || showAll)">
+            <span class="count-label">Showing {{ visibleVolunteers.length }} of {{ volunteers.length }}</span>
+            <button mat-button color="primary" (click)="showAll = !showAll">
+                <mat-icon>{{ showAll ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAll ? 'Show Less' : 'See All ' + volunteers.length + ' Volunteers' }}
+            </button>
+        </div>
     </mat-card>
 </div>

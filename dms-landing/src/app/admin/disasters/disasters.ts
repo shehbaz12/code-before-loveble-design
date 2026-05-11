@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
@@ -7,9 +7,17 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { AdminDataService } from '../services/admin-data.service';
 import { Disaster } from '../models/admin.models';
-import { LocationNamePipe } from '../../shared/pipes/location.pipe';
+import { GeocodingService } from '../../shared/services/geocoding.service';
+
+// Extended disaster with pre-resolved display names
+interface DisasterDisplay extends Disaster {
+    nameDisplay: string;
+    regionDisplays: string[];
+}
 
 @Component({
   selector: 'app-disasters',
@@ -22,18 +30,24 @@ import { LocationNamePipe } from '../../shared/pipes/location.pipe';
     MatChipsModule,
     MatSelectModule,
     MatFormFieldModule,
-    FormsModule,
-    LocationNamePipe
+    FormsModule
   ],
   templateUrl: './disasters.html',
   styleUrls: ['./disasters.css']
 })
 export class DisastersComponent implements OnInit {
   private adminService = inject(AdminDataService);
+  private geo = inject(GeocodingService);
+  private cdr = inject(ChangeDetectorRef);
 
-  disasters: Disaster[] = [];
-  filteredDisasters: Disaster[] = [];
+  disasters: DisasterDisplay[] = [];
+  filteredDisasters: DisasterDisplay[] = [];
   loading = true;
+  showAll = false;
+  readonly PREVIEW_COUNT = 6;
+
+  get visibleDisasters() { return this.showAll ? this.filteredDisasters : this.filteredDisasters.slice(0, this.PREVIEW_COUNT); }
+  get hasMore() { return this.filteredDisasters.length > this.PREVIEW_COUNT; }
 
   // Filters
   selectedType: string = 'all';
@@ -46,9 +60,33 @@ export class DisastersComponent implements OnInit {
 
   private loadDisasters() {
     this.adminService.getDisasters().subscribe(disasters => {
-      this.disasters = disasters;
-      this.applyFilters();
-      this.loading = false;
+      // Pre-resolve all location names before rendering
+      const resolvers = disasters.map(d => {
+        const nameObs = this.geo.reverseGeocode(d.name).pipe(catchError(() => of(d.name)));
+        const regionObs = (d.affectedRegions || []).map((r: string) =>
+          this.geo.reverseGeocode(r).pipe(catchError(() => of(r)))
+        );
+        return forkJoin({ name: nameObs, regions: regionObs.length ? forkJoin(regionObs) : of([]) });
+      });
+
+      if (resolvers.length === 0) {
+        this.disasters = [];
+        this.applyFilters();
+        this.loading = false;
+        this.cdr.markForCheck();
+        return;
+      }
+
+      forkJoin(resolvers).subscribe(results => {
+        this.disasters = disasters.map((d, i) => ({
+          ...d,
+          nameDisplay: results[i].name,
+          regionDisplays: results[i].regions as string[]
+        }));
+        this.applyFilters();
+        this.loading = false;
+        this.cdr.markForCheck();
+      });
     });
   }
 
@@ -59,6 +97,7 @@ export class DisastersComponent implements OnInit {
       const statusMatch = this.selectedStatus === 'all' || disaster.status === this.selectedStatus;
       return typeMatch && severityMatch && statusMatch;
     });
+    this.showAll = false;
   }
 
   getDisasterIcon(type: string): string {

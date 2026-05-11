@@ -36,6 +36,11 @@ export class OrganizationsComponent implements OnInit {
   organizations: Organization[] = [];
   filteredOrganizations: Organization[] = [];
   loading = true;
+  showAll = false;
+  readonly PREVIEW_COUNT = 5;
+
+  get visibleOrganizations() { return this.showAll ? this.filteredOrganizations : this.filteredOrganizations.slice(0, this.PREVIEW_COUNT); }
+  get hasMore() { return this.filteredOrganizations.length > this.PREVIEW_COUNT; }
 
   // Filters
   selectedType: string = 'all';
@@ -62,6 +67,7 @@ export class OrganizationsComponent implements OnInit {
       const statusMatch = this.selectedStatus === 'all' || org.status === this.selectedStatus;
       return typeMatch && statusMatch;
     });
+    this.showAll = false;
   }
 
   getTypeColor(type: string): string {
